@@ -165,7 +165,7 @@ explícitamente.
 - **Podman rootless:** los datos de `rn-pihole` viven en un volumen con nombre (`rn-datos-pihole`), que se borra con
   `compose down -v`. Se copian con `podman cp`; no se usan bind mounts.
 - **Windows:** `.gitattributes` fuerza LF en lo que corre dentro de contenedores. No lo quites, o `generador/consultar.sh`
-  falla con CRLF. Los `.ps1`, Docker y macOS están sin probar.
+  falla con CRLF. Windows (los `.ps1`) está probado; macOS, Docker y Ollama no.
 
 ## Estado
 
@@ -177,6 +177,6 @@ explícitamente.
   - repetir cada día de prueba 2–3 veces;
   - prueba de sesgo: etiquetas propias frente a listas de bloqueo;
   - medir VRAM;
-  - probar en Windows, macOS, Docker y Ollama.
+  - probar en macOS, con Docker y con Ollama.
 
 Si cambias la estructura, los comandos o el estado del proyecto, actualiza este archivo en el mismo cambio.

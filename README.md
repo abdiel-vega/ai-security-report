@@ -673,7 +673,8 @@ resultados/<reproducible|demo>/
 - Python 3.14.
 - LM Studio en Windows con `qwen/qwen3.5-9b` (Q4_K_M) en una RTX 3070 de 8 GB.
 - Imágenes fijas: `pihole/pihole:2026.11.0` y `alpine:3.24`.
-- Windows, macOS y Docker: pendientes de probar.
+- Windows: el instalador (`instalar.ps1`) y el flujo completo, probados en la misma PC que sirve el modelo.
+- macOS: pendiente de probar.
 
 ## Limitaciones y pendientes
 
@@ -691,4 +692,4 @@ resultados/<reproducible|demo>/
   - repetir cada día 2–3 veces;
   - prueba de sesgo: etiquetas propias frente a listas de bloqueo;
   - detectar eventos de una VPN real (por ejemplo, leyendo los registros del contenedor de la VPN);
-  - pruebas en Windows, macOS, Docker y Ollama.
+  - pruebas en macOS, con Docker y con Ollama.

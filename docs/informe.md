@@ -226,4 +226,4 @@ El README tiene la tabla completa ([Evolución del proyecto](../README.md#evoluc
 - Repetir cada día 2–3 veces y medir la variación del reporte.
 - Prueba de sesgo: etiquetas propias frente a listas de bloqueo.
 - Detectar eventos de una VPN real (por ejemplo, leyendo los registros del contenedor de la VPN) y sumarla al demo.
-- Probar en Windows, macOS, Docker y Ollama.
+- Probar en macOS, con Docker y con Ollama (Linux y Windows ya están probados).
