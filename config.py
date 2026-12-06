@@ -29,7 +29,7 @@ PIHOLE_CONTENEDOR_REAL = os.getenv("PIHOLE_CONTENEDOR_REAL", "").strip() or None
 # comparaciones del modo reproducible no se mezclan con datos reales.
 DIR_RESULTADOS = RAIZ / "resultados" / MODO
 DIR_DB = DIR_RESULTADOS / "db"                            # copias de pihole-FTL.db
-DIR_EVENTOS = DIR_RESULTADOS / "eventos_vpn"              # eventos de la VPN (simulados o del vigilante)
+DIR_EVENTOS = DIR_RESULTADOS / "eventos_vpn"              # eventos de la VPN (simulados; solo reproducible)
 DIR_CLASIFICACIONES = DIR_RESULTADOS / "clasificaciones"  # salida de clasificar.py
 DIR_EVALUACIONES = DIR_RESULTADOS / "evaluaciones"        # evaluar.py, comparar.py, calificaciones
 DIR_REPORTES = DIR_RESULTADOS / "reportes"                # reporte.py (.md + .json)

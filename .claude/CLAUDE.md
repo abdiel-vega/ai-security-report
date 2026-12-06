@@ -48,7 +48,7 @@
 | 1 | Esqueleto del repositorio, `.venv`, este archivo | ✅ Hecha (2026-12-02) |
 | 2 | Modo reproducible: `compose.yaml`, generador, `vpn_simulada.py`, `fuentes/pihole_db.py` | ✅ Hecha (2026-12-02) |
 | 3 | `llm.py`, `clasificar.py` (Pieza A), `copiar_db_real.sh`, `evaluar.py` inicial | ✅ Hecha; evaluación cerrada (2026-12-03): pipeline v2 + IDN |
-| 4 | Vigilante real de VPN (modo demo) — preguntar primero cómo está montada la VPN | 🔒 Solo si el usuario lo pide |
+| 4 | Vigilante real de VPN (modo demo) | ❌ Fuera de alcance (decisión del usuario 2026-12-06): demo = solo DNS |
 | 5 | Pieza C (reporte de seguridad) | ✅ Hecha (2026-12-04): todos los escenarios de la rúbrica probados |
 | 6 | Días de prueba y corrida final | ✅ Hecha (2026-12-06): 1 repetición por día, calificada por el usuario |
 
@@ -127,7 +127,6 @@ homelab-security-report/
 ├── comparar.py               # ✅ varias corridas: estabilidad, inestables, v1↔v2; --max-tokens filtra la serie
 ├── reporte.py                # ✅ Pieza C: contexto sin IA → modelo (JSON) → verificación en código → .md/.json
 ├── vpn_simulada.py           # ✅ eventos deterministas: --escenario tranquilo|caida|cambio_servidor
-├── vigilante_vpn.py          # [stub F4] Pieza B real
 ├── fuentes/
 │   ├── pihole_db.py          # ✅ copia a temporal + abre mode=ro; leer_consultas(), dominios_unicos() (sin PTR)
 ├── generador/                # ✅ Containerfile (alpine 3.24 + dig), consultar.sh, dominios.txt (94 dominios)
@@ -428,8 +427,13 @@ y el código del proyecto; una PC con Windows en la misma red local sirve el mod
   `github.com/abdiel-vega/ai-security-report` (vacío). En esta laptop no hay `gh`, llave SSH ni identidad de git:
   el commit/push lo hace el usuario.
 
+- **2026-12-06** — **VPN real fuera de alcance** (decisión del usuario): se borró `vigilante_vpn.py`; el demo se declara
+  "solo DNS" (README, informe, instalador, encabezado y sección VPN del .md de `reporte.py`). La VPN simulada del modo
+  reproducible se queda: con ella se evaluaron d2–d4. NO se cambió el texto que recibe el modelo ni `rubrica.md`
+  (congelados). README: "¿Qué modo uso?" + copia manual de la DB si Pi-hole no está en contenedor.
+
 ## ▶ Para retomar
-- Fases 1, 2, 3 y 5 hechas. Fases 4 (vigilante real de VPN) y 6 (días de prueba) solo si el usuario lo pide.
+- Fases 1, 2, 3, 5 y 6 hechas. Fase 4 fuera de alcance (demo = solo DNS; VPN solo simulada en reproducible).
 - Ajustes opcionales del reporte (no pedidos): aceptar los AVISO del sistema como evidencia; mencionar cambios de servidor VPN.
 - Scripts de instalación y README hechos (2026-12-04). Falta probar la parte del modelo del instalador con la PC encendida.
 - Siguiente: repo en GitHub y `docs/` con los entregables (pedir al usuario las instrucciones del curso). Docker/Windows al final.

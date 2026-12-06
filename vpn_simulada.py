@@ -1,6 +1,6 @@
 """VPN SIMULADA (modo reproducible): escribe eventos.json con eventos programados y deterministas.
 
-Mismo formato que usará el vigilante real (Pieza B). Sin aleatoriedad: el mismo escenario y fecha
+Formato de eventos de la Pieza B (la detección en una VPN real quedó fuera del alcance). Sin aleatoriedad: el mismo escenario y fecha
 producen siempre el mismo archivo. Todo evento lleva "SIMULACION" y fuente "vpn_simulada".
 
 Uso:

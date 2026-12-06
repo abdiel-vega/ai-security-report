@@ -39,7 +39,7 @@ versión del reporte omitió 6 de 8 sospechosos sin que nada lo notara.
 | Pieza | Con IA | Qué hace |
 |---|---|---|
 | A — Clasificador | Sí | Saca los dominios únicos del día de una copia de la base de datos de Pi-hole. El modelo clasifica cada uno: publicidad, rastreo, telemetría, legítimo, sospechoso o `no_se` |
-| B — Vigilante de la VPN | No | Registra caídas, reconexiones y cambios de servidor en `eventos.json`. En el modo reproducible lo reemplaza una VPN simulada con el mismo formato; el vigilante real no se implementó |
+| B — Eventos de la VPN | No | Un script escribe caídas, reconexiones y cambios de servidor programados en `eventos.json` (VPN simulada, solo en el modo reproducible). La detección en una VPN real quedó **fuera del alcance**: no se implementó ni se probó |
 | C — Reporte | Sí | El modelo recibe la clasificación, los eventos de la VPN y las líneas clave, y escribe el reporte. El código verifica lo que dijo |
 
 Antes de llamar al modelo, el armador de contexto (sin IA):
@@ -174,10 +174,10 @@ Cada reporte tardó 92–120 s en el modelo.
 | Supuesto | Resultado |
 |---|---|
 | El modelo de 9B cabe en 8 GB con contexto suficiente para un día | **Sí, con lotes:** cabe con ~20.000 de contexto. Un día real se clasifica en lotes de 20 (621 dominios ≈ 2 h). Con 123.136 de contexto se volvió 2,4× más lento |
-| Los registros de Pi-hole y de la VPN tienen la información necesaria | **Pi-hole sí.** La VPN real no se probó: el vigilante (Fase 4) no se implementó |
+| Los registros de Pi-hole y de la VPN tienen la información necesaria | **Pi-hole sí.** La VPN real quedó fuera del alcance |
 | Mis etiquetas son una verdad confiable | **Parcial:** una sola persona, 1 dominio `no_se`, y no se comparó con las listas de bloqueo |
 | Los eventos provocados se parecen a los reales | **No verificado:** las 94 consultas sintéticas caen en 8 segundos y los eventos de VPN son limpios |
-| La VPN simulada se comporta como la real en lo que importa | **No verificable** sin el vigilante real |
+| La VPN simulada se comporta como la real en lo que importa | **No verificable:** no hay VPN real con qué comparar |
 
 ### Sesgos revisados
 
@@ -225,5 +225,5 @@ El README tiene la tabla completa ([Evolución del proyecto](../README.md#evoluc
 
 - Repetir cada día 2–3 veces y medir la variación del reporte.
 - Prueba de sesgo: etiquetas propias frente a listas de bloqueo.
-- Vigilante real de la VPN (Fase 4).
+- Detectar eventos de una VPN real (por ejemplo, leyendo los registros del contenedor de la VPN) y sumarla al demo.
 - Probar en Windows, macOS, Docker y Ollama.

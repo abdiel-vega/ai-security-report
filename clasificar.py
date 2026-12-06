@@ -5,7 +5,7 @@ Uso:
                          [--db RUTA] [--limite N] [--sin-idn] [--reanudar REGISTRO ...]
 
 - Modo reproducible: lee la copia de resultados/reproducible/db/pihole-FTL.db (ver fuentes/copiar_db_reproducible.sh).
-- Modo demo: lee la copia más reciente en resultados/demo/db/ (ver fuentes/copiar_db_real.sh).
+- Modo demo: lee la copia más reciente en resultados/demo/db/ (./modo.sh demo --copiar-db).
 - Cada llamada al modelo queda cruda en resultados/<modo>/registros/.
 - Los fallos de formato o de cobertura NO se esconden: quedan en la salida como datos.
 - Por defecto, los dominios punycode (xn--) se decodifican en código y se anotan aparte en el mensaje
@@ -60,7 +60,7 @@ def ruta_db(arg: str | None) -> Path:
         return config.PIHOLE_DB
     copias = sorted(config.DIR_DB.glob("pihole-FTL-*.db"))
     if not copias:
-        raise SystemExit("Modo demo: no hay copias en resultados/demo/db/. Corre fuentes/copiar_db_real.sh primero.")
+        raise SystemExit("Modo demo: no hay copias en resultados/demo/db/. Copia una con: ./modo.sh demo --copiar-db")
     return copias[-1]
 
 

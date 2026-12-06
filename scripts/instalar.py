@@ -189,7 +189,7 @@ def paso_datos(modo: str, motor: str | None, compose: list[str] | None, valores:
                 copiar_db_real(motor, valores["PIHOLE_CONTENEDOR_REAL"])
             except (RuntimeError, OSError) as e:
                 error(str(e))
-        aviso("El vigilante real de la VPN aún no está implementado: en demo el reporte dice 'sin datos de la VPN'.")
+        aviso("El modo demo cubre solo DNS: no incluye VPN, y el reporte dice 'sin datos de la VPN'.")
 
 
 def resumen(modo: str) -> None:

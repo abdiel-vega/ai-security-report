@@ -15,7 +15,7 @@ Qué hace, en orden:
 4. Escribe resultados/<modo>/reportes/reporte_seguridad_<fecha>_<ts>.md (+ .json). Dos secciones las
    arma el CÓDIGO, sin pasar por el modelo: los eventos de VPN tal como los registró el script, y la lista completa de
    dominios sospechosos / no_se / sin clasificar (con si el modelo los mencionó). La verificación va al final.
-   Sin datos de VPN (--sin-vpn, o demo sin vigilante) el reporte dice que NO HAY DATOS, no que no hubo caídas.
+   Sin datos de VPN (--sin-vpn, o modo demo) el reporte dice que NO HAY DATOS, no que no hubo caídas.
 """
 from __future__ import annotations
 
@@ -290,8 +290,8 @@ def tabla_dominios(clas: dict, consultas: list[dict], salida: dict | None) -> li
 def a_markdown(fecha: str, salida: dict | None, eventos: list[dict] | None, meta: dict, problemas: list[dict],
                clas: dict, error: str | None, consultas: list[dict]) -> str:
     L = [f"# Reporte de seguridad — {fecha}", ""]
-    L.append(f"> Generado por un modelo local (`{config.LLM_MODELO}`) a partir de datos de Pi-hole y del vigilante de "
-             f"la VPN. Modo: **{config.MODO}**. Periodo: {meta.get('periodo')}.")
+    L.append(f"> Generado por un modelo local (`{config.LLM_MODELO}`) a partir de datos de Pi-hole y de los eventos "
+             f"de la VPN. Modo: **{config.MODO}**. Periodo: {meta.get('periodo')}.")
     if config.MODO == "reproducible":
         L.append("> **Modo reproducible:** datos sintéticos y eventos de VPN SIMULADOS.")
     L.append("")
@@ -315,7 +315,7 @@ def a_markdown(fecha: str, salida: dict | None, eventos: list[dict] | None, meta
 
     L += ["## Eventos de la VPN (tal como los registró el script, sin pasar por el modelo)", ""]
     if eventos is None:
-        L.append("**Sin datos:** el vigilante de la VPN no está disponible. No se sabe si hubo caídas.")
+        L.append("**Sin datos:** no hay registro de la VPN (el modo demo cubre solo DNS). No se sabe si hubo caídas.")
     elif eventos:
         L += ["| Hora | Tipo | Detalle | Fuente |", "|---|---|---|---|"]
         L += [f"| {e['hora']} | {e['tipo']} | {e.get('detalle', '')} | {e.get('fuente', '')} |" for e in eventos]
@@ -363,7 +363,7 @@ def main() -> None:
     p.add_argument("--fecha", type=date.fromisoformat, help="solo consultas de ese día (hora local); por defecto todas")
     p.add_argument("--clasificacion", type=Path, help="por defecto la más reciente completa en resultados/<modo>/clasificaciones/")
     p.add_argument("--eventos", type=Path, default=config.DIR_EVENTOS / "eventos.json")
-    p.add_argument("--sin-vpn", action="store_true", help="no hay datos de VPN (p. ej. demo sin vigilante)")
+    p.add_argument("--sin-vpn", action="store_true", help="no hay datos de VPN (p. ej. modo demo, que cubre solo DNS)")
     p.add_argument("--db", help="copia de pihole-FTL.db (anula la del modo)")
     p.add_argument("--prompt", type=Path, default=config.DIR_PROMPTS / "reporte_v2.txt")
     p.add_argument("--max-tokens", type=int, default=8000, help="tope de la respuesta (razonamiento + JSON)")

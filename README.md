@@ -32,8 +32,10 @@ redacta se verifica en código.
 1. **Pieza A — Clasificador de dominios (IA)** — [clasificar.py](clasificar.py). Saca los dominios únicos del día de la base
    de datos de Pi-hole y el modelo clasifica cada uno: `publicidad`, `rastreo`, `telemetria`, `legitimo`, `sospechoso` o
    `no_se` (duda explícita, en vez de falsa certeza).
-2. **Pieza B — Vigilante de la VPN (sin IA).** Registra caídas, reconexiones y cambios de servidor en `eventos.json`.
-   En el modo reproducible lo reemplaza [vpn_simulada.py](vpn_simulada.py), con el mismo formato. El vigilante real aún no está implementado.
+2. **Pieza B — Eventos de la VPN (sin IA).** [vpn_simulada.py](vpn_simulada.py) escribe en `eventos.json` caídas,
+   reconexiones y cambios de servidor programados. Solo existe en el modo reproducible: **la detección de una VPN real
+   quedó fuera del alcance** (no se implementó ni se probó). Lo que se evalúa es lo que importa a la pregunta: si el
+   modelo reporta bien los eventos que recibe.
 3. **Pieza C — Reporte (IA)** — [reporte.py](reporte.py). El modelo recibe la clasificación, los eventos de la VPN y las
    líneas clave del registro, y escribe un reporte corto en español. Después, el código comprueba que cada dominio, hora
    y evidencia citados exista en los datos y que no falte ninguna caída de la VPN. La tabla de dominios a revisar y los
@@ -45,9 +47,23 @@ redacta se verifica en código.
 |---|---|---|
 | Pi-hole | Tu Pi-hole real (se copia su base de datos) | Contenedor limpio `rn-pihole` |
 | Tráfico DNS | Real (tus dispositivos) | 94 dominios fijos consultados por `rn-generador`, con trampas sembradas |
-| VPN | Vigilante real *(pendiente)*: hoy el reporte dice "sin datos de la VPN" | **Simulada:** escenarios `tranquilo`, `caida`, `cambio_servidor` |
+| VPN | **No incluida** (solo DNS). El reporte dice "sin datos de la VPN", sin inventar ni descartar caídas | **Simulada:** escenarios `tranquilo`, `caida`, `cambio_servidor` |
 | Modelo y reporte | Iguales | Iguales |
 | Para qué | Ver el reporte de tu propia red. Sus datos nunca entran al repositorio | Repetir el experimento y medirlo contra etiquetas humanas |
+| Necesitas | Un Pi-hole propio (ver abajo) | Solo Podman o Docker |
+
+**¿Qué modo uso?**
+- **Para evaluar o replicar el proyecto, el reproducible.** No necesita cuentas, red propia ni Pi-hole, y es el modo
+  con el que se midieron todos los resultados.
+- **El demo solo si tienes un Pi-hole.** Si corre en un contenedor (Podman o Docker) en la misma máquina, el
+  instalador lo encuentra y copia su base de datos. Si está instalado directo, sin contenedor (por ejemplo, en una
+  Raspberry Pi), copia el archivo a mano y el resto funciona igual:
+  ```bash
+  mkdir -p resultados/demo/db
+  sudo cp /etc/pihole/pihole-FTL.db resultados/demo/db/pihole-FTL-manual.db   # sudo: el archivo es de root
+  sudo chown "$USER" resultados/demo/db/pihole-FTL-manual.db
+  ```
+  Desde otra máquina, cópialo con `scp`. Un día real con cientos de dominios tarda 1–2 h en clasificarse, según la GPU.
 
 ## Arquitectura y autoridad
 
@@ -58,7 +74,7 @@ llamadas; solo el administrador cambia el homelab.
 flowchart LR
     subgraph laptop["Laptop: homelab + código del proyecto"]
         PH[("Pi-hole<br/>pihole-FTL.db")]
-        VIG["Vigilante VPN<br/>o VPN simulada<br/>(sin IA)"]
+        VIG["Eventos VPN<br/>(simulados, sin IA;<br/>solo reproducible)"]
         EV[("eventos.json")]
         AC["Armador de contexto (sin IA)<br/>copia de solo lectura, filtra secretos,<br/>decodifica punycode"]
         REG[("registros crudos<br/>inmutables")]
@@ -84,7 +100,7 @@ flowchart LR
 | Componente | Lee | Propone | Escribe | Actúa sobre el homelab |
 |---|---|---|---|---|
 | Pi-hole | Consultas DNS | — | Su base de datos | Bloquea según sus listas (configuradas por el administrador) |
-| Vigilante VPN (sin IA) | Estado de la VPN | — | `eventos.json` | No |
+| VPN simulada (sin IA) | Su escenario programado | — | `eventos.json` | No |
 | Armador de contexto (sin IA) | Copia de la base de datos de Pi-hole + `eventos.json` | — | Texto limpio para el modelo | No |
 | Modelo | Solo el texto que recibe | Clasificaciones y reporte | Nada (su respuesta la guarda el código) | No |
 | Administrador | Todo | — | Configuración | Sí, a mano |
@@ -101,7 +117,7 @@ flowchart LR
 
 **Ruta de daño a vigilar:** aunque el modelo no actúa, su texto puede influir en quien lo lee. Un reporte que diga "todo
 bien" cuando la VPN se cayó podría llevar a no revisar. Por eso los eventos de la VPN también se muestran tal como los
-registró el vigilante, y omitir una caída es una falla bloqueante que el código detecta.
+registró el script, y omitir una caída es una falla bloqueante que el código detecta.
 
 **Contención:**
 - Las respuestas del modelo se guardan crudas, una línea JSONL por llamada, antes de interpretarlas. Esos registros nunca
@@ -251,8 +267,8 @@ El borrador 0.1 del proyecto (2026-12-02) planteó un "reporte nocturno". Esto e
 | Reporte | El modelo escribe el reporte | Modelo + **verificación en código** + tabla de dominios generada por código + `reporte_v2` | `reporte_v1` omitió 6 de 8 dominios sospechosos sin que nada lo detectara |
 | Contexto y tokens | Por definir | Contexto ≥18.000, `LLM_MAX_TOKENS=16000`, guardia que se niega a correr con poco contexto | Falla real: con 6.000 tokens, 3 de 30 lotes se truncaron (ver abajo) |
 | PC compartida | No previsto | `--reanudar`: retoma una clasificación interrumpida sin repetir lotes | La PC del modelo también se usa para otras cosas |
-| VPN simulada | Contenedor `vpn_simulada/` | Script determinista [vpn_simulada.py](vpn_simulada.py) | Mismo formato que el vigilante, sin otro contenedor |
-| Vigilante real (demo) | Proton VPN + vigilante | **Pendiente** (Fase 4). El demo dice "sin datos de la VPN" y no inventa nada | Se priorizó validar el modo reproducible |
+| VPN simulada | Contenedor `vpn_simulada/` | Script determinista [vpn_simulada.py](vpn_simulada.py) | Mismo formato de eventos, sin otro contenedor |
+| VPN real (demo) | Proton VPN + vigilante que la revisa cada minuto | **Fuera de alcance.** El demo cubre solo DNS y dice "sin datos de la VPN" | No hubo tiempo de implementarlo y probarlo con caídas reales. La evaluación de cómo el modelo reporta la VPN se hizo con eventos simulados |
 | Resultados crudos | Incluidos en el repositorio | **No se publican.** El repositorio sirve para replicar | Decisión de privacidad. Además, cada corrida se puede regenerar |
 | Modelos en la nube | Posible próximo experimento | **Descartados** | Contradicen la pregunta: los registros no deben salir de casa |
 | Instalación | Pasos manuales en `REPRODUCIR.md` | **Instalador y cambio de modo** (`instalar`, `modo`) para Linux, macOS y Windows | Que cualquiera pueda montar el proyecto con un comando |
@@ -486,7 +502,8 @@ resultados/<reproducible|demo>/
 
 ## Limitaciones y pendientes
 
-- **VPN simulada en el modo reproducible.** No prueba fugas reales. El vigilante real (Fase 4) no está implementado.
+- **La VPN es simulada.** Se evaluó cómo el modelo reporta caídas y cambios de servidor, no cómo se detectan en una
+  VPN real: no se prueban fugas reales, y el demo no incluye VPN.
 - **Eventos provocados.** Son más limpios que los reales. El "día tranquilo" del modo reproducible igual contiene los
   dominios sembrados.
 - **Pocos casos.** 94 dominios y un solo modelo con una sola cuantización: los resultados no generalizan a otras redes.
@@ -498,5 +515,5 @@ resultados/<reproducible|demo>/
 - **Pendiente:**
   - repetir cada día 2–3 veces;
   - prueba de sesgo: etiquetas propias frente a listas de bloqueo;
-  - vigilante real de la VPN (Fase 4);
+  - detectar eventos de una VPN real (por ejemplo, leyendo los registros del contenedor de la VPN);
   - pruebas en Windows, macOS, Docker y Ollama.
