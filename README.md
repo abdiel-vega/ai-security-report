@@ -57,15 +57,24 @@ redacta se verifica en código.
 **¿Qué modo uso?**
 - **Para evaluar o replicar el proyecto, el reproducible.** No necesita cuentas, red propia ni Pi-hole, y es el modo
   con el que se midieron todos los resultados.
-- **El demo solo si tienes un Pi-hole.** Si no tienes uno, el [paso 1b](#paso-1b--solo-modo-demo-montar-tu-propio-pi-hole) explica cómo montarlo. Si corre en un contenedor (Podman o Docker) en la misma máquina, el
-  instalador lo encuentra y copia su base de datos. Si está instalado directo, sin contenedor (por ejemplo, en una
-  Raspberry Pi), copia el archivo a mano y el resto funciona igual:
+- **El demo solo si tienes un Pi-hole.** Si no tienes uno, el [paso 1b](#paso-1b---solo-modo-demo-montar-tu-propio-pi-hole)
+  explica cómo montarlo. Si corre en un contenedor (Podman o Docker) en la misma máquina, el instalador lo encuentra y
+  copia su base de datos. Si está instalado directo, sin contenedor (por ejemplo, en una Raspberry Pi), copia el archivo
+  a mano y el resto funciona igual. Un día real con cientos de dominios tarda 1–2 h en clasificarse, según la GPU.
+
+  **Linux** (Pi-hole en la misma máquina):
   ```bash
   mkdir -p resultados/demo/db
   sudo cp /etc/pihole/pihole-FTL.db resultados/demo/db/pihole-FTL-manual.db   # sudo: el archivo es de root
   sudo chown "$USER" resultados/demo/db/pihole-FTL-manual.db
   ```
-  Desde otra máquina, cópialo con `scp`. Un día real con cientos de dominios tarda 1–2 h en clasificarse, según la GPU.
+
+  **Windows (PowerShell)**, con el Pi-hole en otra máquina de la red (cambia `usuario@IP-del-pihole`):
+  ```powershell
+  ssh -t usuario@IP-del-pihole "sudo cp /etc/pihole/pihole-FTL.db /tmp/pihole-FTL.db && sudo chmod 644 /tmp/pihole-FTL.db"
+  New-Item -ItemType Directory -Force resultados\demo\db | Out-Null
+  scp usuario@IP-del-pihole:/tmp/pihole-FTL.db resultados\demo\db\pihole-FTL-manual.db
+  ```
 
 ## Arquitectura y autoridad
 
@@ -329,6 +338,13 @@ Estas se instalan a mano; los scripts del proyecto no instalan software del sist
 | Docker (sin probar aún) | Linux | Docker Engine con el plugin `docker compose` ([docs.docker.com](https://docs.docker.com/engine/install/)) |
 | | Windows / macOS | [Docker Desktop](https://www.docker.com/products/docker-desktop/) |
 
+Con **Podman en Windows o macOS**, crea y enciende la máquina virtual de Podman una vez (Podman Desktop lo ofrece al
+abrirlo, o en PowerShell / terminal):
+```powershell
+podman machine init
+podman machine start
+```
+
 **Un servidor de modelos local:** [LM Studio](https://lmstudio.ai) (probado) u [Ollama](https://ollama.com).
 Puede estar en esta computadora o en otra de tu red local, por ejemplo una PC con tarjeta gráfica.
 - **GPU:** se probó con una NVIDIA RTX 3070 de 8 GB. Instala el driver de la tarjeta:
@@ -344,26 +360,45 @@ de tu red real y todavía no tienes un Pi-hole. Si ya tienes uno en un contenedo
 
 **1. Levantar el contenedor.** Elige una contraseña para la página de administración. Puedes cambiar la zona horaria.
 
-Docker (Linux, Windows o macOS):
+**Linux / macOS** (Docker):
 ```bash
 docker volume create pihole-datos
 docker run -d --name pihole --restart unless-stopped \
   -p 53:53/tcp -p 53:53/udp -p 8080:80/tcp \
-  -e TZ=America/New_York \
+  -e TZ=America/Puerto_Rico \
   -e FTLCONF_webserver_api_password='elige-una-contraseña' \
   -e FTLCONF_dns_listeningMode=all \
   -v pihole-datos:/etc/pihole \
   pihole/pihole:2026.11.0
 ```
-En PowerShell, cambia cada `\` del final de línea por `` ` ``.
 
-Podman: el mismo comando, con `podman` en lugar de `docker`. En Linux, Podman sin root no puede usar el puerto 53, así que
-tienes dos caminos:
-- permitirlo una vez, con `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=53`. Para que dure tras reiniciar, ponlo en
-  `/etc/sysctl.d/`;
-- o correr ese contenedor con `sudo podman run …`.
+**Windows (PowerShell)** (Docker):
+```powershell
+docker volume create pihole-datos
+docker run -d --name pihole --restart unless-stopped `
+  -p 53:53/tcp -p 53:53/udp -p 8080:80/tcp `
+  -e TZ=America/Puerto_Rico `
+  -e FTLCONF_webserver_api_password='elige-una-contraseña' `
+  -e FTLCONF_dns_listeningMode=all `
+  -v pihole-datos:/etc/pihole `
+  pihole/pihole:2026.11.0
+```
 
-**2. Comprobar que responde,** desde la misma computadora:
+**Con Podman:** los mismos comandos, cambiando `docker` por `podman`. Además:
+- **En Linux,** Podman sin root no puede usar el puerto 53. Permítelo antes de crear el contenedor (necesita `sudo` una
+  vez):
+  ```bash
+  sudo sysctl -w net.ipv4.ip_unprivileged_port_start=53
+  echo "net.ipv4.ip_unprivileged_port_start=53" | sudo tee /etc/sysctl.d/99-puerto-53.conf   # para que dure tras reiniciar
+  ```
+- **En Windows o macOS,** si falla el puerto 53, pasa la máquina de Podman a modo con root y reiníciala *(sin probar)*:
+  ```powershell
+  podman machine stop
+  podman machine set --rootful
+  podman machine start
+  ```
+
+**2. Comprobar que responde,** desde la misma computadora (igual en Linux y en Windows):
 ```bash
 nslookup example.com 127.0.0.1
 ```
@@ -375,7 +410,8 @@ computadora del Pi-hole como **DNS**:
 - o solo en algunos dispositivos: en su configuración de red.
 
 **4. Esperar a que haya tráfico.** El reporte es diario: deja que Pi-hole registre al menos unas horas de uso normal,
-mejor un día completo, antes de copiar su base de datos con `./modo.sh demo --copiar-db`.
+mejor un día completo, antes de copiar su base de datos con `./modo.sh demo --copiar-db` (Windows:
+`.\modo.ps1 demo --copiar-db`).
 
 **Problemas comunes:**
 - **"Puerto 53 en uso"** en Ubuntu: lo ocupa `systemd-resolved`. Libéralo poniendo `DNSStubListener=no` en
@@ -411,26 +447,54 @@ el modelo razona antes de responder y puede gastar más de 10.000 tokens por lot
 2. Ve a *My Models* → engranaje del modelo → **Context Length = 20000** o más. Guárdalo ahí: si no, LM Studio vuelve a
    8192 cada vez que recarga el modelo.
 3. Ve a la pestaña *Developer* → inicia el servidor (puerto 1234).
-4. Si el modelo está en **otra computadora**:
-   - activa *Serve on Local Network*;
-   - en Windows, permite el puerto 1234 en el firewall (red privada).
+4. Si el modelo está en **otra computadora**, activa *Serve on Local Network* y abre el puerto 1234 en el firewall
+   de la computadora del modelo:
+
+   **Windows (PowerShell como administrador):**
+   ```powershell
+   New-NetFirewallRule -DisplayName "LM Studio" -Direction Inbound -Protocol TCP -LocalPort 1234 -Profile Private -Action Allow
+   ```
+   **Linux** (Fedora; en Ubuntu: `sudo ufw allow 1234/tcp`):
+   ```bash
+   sudo firewall-cmd --add-port=1234/tcp --permanent && sudo firewall-cmd --reload
+   ```
 
 **Ollama**
-1. Descarga el modelo con `ollama pull qwen3.5:9b` (o `ollama pull qwen3.5:4b`). Verifica el nombre exacto en
-   [ollama.com/library](https://ollama.com/library).
-2. Inicia Ollama con más contexto: `OLLAMA_CONTEXT_LENGTH=20480 ollama serve`.
-   En Windows, crea la variable de entorno `OLLAMA_CONTEXT_LENGTH` y reinicia Ollama.
-3. Si el modelo está en **otra computadora**, inícialo también con `OLLAMA_HOST=0.0.0.0` y abre el puerto 11434.
+
+Descarga el modelo (igual en Linux y en Windows; verifica el nombre exacto en [ollama.com/library](https://ollama.com/library)):
+```bash
+ollama pull qwen3.5:9b        # o, en una computadora con menos capacidad: ollama pull qwen3.5:4b
+```
+
+Inicia Ollama con más contexto. Si el modelo está en **otra computadora**, también tiene que escuchar en la red
+(`OLLAMA_HOST`) y tener abierto el puerto 11434.
+
+**Linux / macOS:**
+```bash
+OLLAMA_CONTEXT_LENGTH=20480 OLLAMA_HOST=0.0.0.0 ollama serve    # quita OLLAMA_HOST si el modelo está en esta computadora
+```
+
+**Windows (PowerShell):** guarda las variables para tu usuario, cierra Ollama desde el ícono de la bandeja y ábrelo otra vez:
+```powershell
+[Environment]::SetEnvironmentVariable("OLLAMA_CONTEXT_LENGTH", "20480", "User")
+[Environment]::SetEnvironmentVariable("OLLAMA_HOST", "0.0.0.0", "User")      # solo si el modelo está en otra computadora
+```
+Para el firewall, usa los comandos de LM Studio de arriba con el puerto 11434.
 
 ### Paso 3 - Correr el instalador
 
+**Linux / macOS:**
 ```bash
-git clone <URL-del-repositorio> homelab-security-report
-cd homelab-security-report
-./instalar.sh                     # Linux / macOS
+git clone https://github.com/abdiel-vega/ai-security-report.git
+cd ai-security-report
+./instalar.sh
 ```
+
+**Windows (PowerShell):**
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\instalar.ps1     # Windows
+git clone https://github.com/abdiel-vega/ai-security-report.git
+cd ai-security-report
+powershell -ExecutionPolicy Bypass -File .\instalar.ps1
 ```
 
 El instalador hace las preguntas una por una. *Enter* acepta el valor entre corchetes. Sus pasos:
@@ -450,6 +514,7 @@ Puedes correrlo otra vez cuando quieras: propone como valores por defecto los qu
 
 ### Paso 4 - Cambiar de modo
 
+**Linux / macOS:**
 ```bash
 ./modo.sh                               # muestra el modo actual y si le falta algo
 ./modo.sh reproducible                  # cambia a reproducible
@@ -458,7 +523,15 @@ Puedes correrlo otra vez cuando quieras: propone como valores por defecto los qu
 ./modo.sh demo --copiar-db              # copia otra vez la base de datos de tu Pi-hole real (datos del día)
 ```
 
-En Windows usa `.\modo.ps1` con los mismos argumentos.
+**Windows (PowerShell):**
+```powershell
+.\modo.ps1                               # muestra el modo actual y si le falta algo
+.\modo.ps1 reproducible                  # cambia a reproducible
+.\modo.ps1 demo                          # cambia a demo (pregunta el contenedor de Pi-hole si falta)
+.\modo.ps1 reproducible --regenerar      # vuelve a generar la base de datos de prueba
+.\modo.ps1 demo --copiar-db              # copia otra vez la base de datos de tu Pi-hole real (datos del día)
+```
+Si PowerShell no deja ejecutar el script, usa `powershell -ExecutionPolicy Bypass -File .\modo.ps1 <argumentos>`.
 
 - Solo cambia la línea `MODO=` de `.env`.
 - Cada modo guarda sus resultados aparte: `resultados/reproducible/` y `resultados/demo/`.
@@ -468,32 +541,71 @@ En Windows usa `.\modo.ps1` con los mismos argumentos.
 
 ## Cómo usarlo
 
-En Windows, cambia `.venv/bin/python` por `.venv\Scripts\python`.
+**Modo reproducible**
 
-**Modo reproducible:**
-
+Linux / macOS:
 ```bash
 .venv/bin/python vpn_simulada.py --escenario caida --fecha 2026-12-02   # tranquilo | caida | cambio_servidor
-.venv/bin/python clasificar.py              # A: clasifica los 94 dominios (~15–25 min, según la GPU)
+.venv/bin/python clasificar.py              # A: clasifica los 94 dominios (~10–25 min, según la GPU)
 .venv/bin/python evaluar.py                 # compara la clasificación con las etiquetas humanas
 .venv/bin/python reporte.py                 # C: reporte de seguridad (~2–5 min)
 .venv/bin/python comparar.py                # compara varias corridas de clasificación entre sí
 ```
 
-**Modo demo:**
+Windows (PowerShell):
+```powershell
+.venv\Scripts\python vpn_simulada.py --escenario caida --fecha 2026-12-02   # tranquilo | caida | cambio_servidor
+.venv\Scripts\python clasificar.py              # A: clasifica los 94 dominios (~10–25 min, según la GPU)
+.venv\Scripts\python evaluar.py                 # compara la clasificación con las etiquetas humanas
+.venv\Scripts\python reporte.py                 # C: reporte de seguridad (~2–5 min)
+.venv\Scripts\python comparar.py                # compara varias corridas de clasificación entre sí
+```
 
+**Días de prueba de la Fase 6** (los 5 días de [casos/dias/dias.json](casos/dias/dias.json) y una hoja para calificarlos).
+Cambia `<ts>` por la hora de tu clasificación, que está en el nombre del archivo:
+
+Linux / macOS:
+```bash
+.venv/bin/python correr_dias.py --clasificacion resultados/reproducible/clasificaciones/clasificacion_todo_<ts>.json
+```
+
+Windows (PowerShell):
+```powershell
+.venv\Scripts\python correr_dias.py --clasificacion resultados\reproducible\clasificaciones\clasificacion_todo_<ts>.json
+```
+
+**Modo demo** (cambia la fecha por el día que quieras revisar)
+
+Linux / macOS:
 ```bash
 ./modo.sh demo --copiar-db                  # copia fresca de la base de datos de tu Pi-hole
 .venv/bin/python clasificar.py --fecha 2026-12-02
 .venv/bin/python reporte.py --fecha 2026-12-02
 ```
 
+Windows (PowerShell):
+```powershell
+.\modo.ps1 demo --copiar-db                 # copia fresca de la base de datos de tu Pi-hole
+.venv\Scripts\python clasificar.py --fecha 2026-12-02
+.venv\Scripts\python reporte.py --fecha 2026-12-02
+```
+
 Un día real puede tener cientos de dominios: unos 600 dominios tardan ~2 horas.
 
-**Si necesitas la PC del modelo a mitad de una clasificación,** detenla con Ctrl+C. Después retómala:
-`clasificar.py ... --reanudar resultados/<modo>/registros/clasificar_<ts>.jsonl`. Reutiliza los lotes ya respondidos.
+**Si necesitas la PC del modelo a mitad de una clasificación,** detenla con Ctrl+C. Después retómala con los mismos
+argumentos más `--reanudar`. Reutiliza los lotes ya respondidos:
 
-Más opciones en la ayuda de cada script: `.venv/bin/python reporte.py --help`.
+Linux / macOS:
+```bash
+.venv/bin/python clasificar.py --reanudar resultados/reproducible/registros/clasificar_<ts>.jsonl
+```
+
+Windows (PowerShell):
+```powershell
+.venv\Scripts\python clasificar.py --reanudar resultados\reproducible\registros\clasificar_<ts>.jsonl
+```
+
+Más opciones en la ayuda de cada script: `.venv/bin/python reporte.py --help` (Windows: `.venv\Scripts\python reporte.py --help`).
 
 ### Dónde quedan los resultados
 

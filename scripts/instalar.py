@@ -20,7 +20,7 @@ import venv
 from comun import (ENV, RAIZ, aviso, comando_python, comando_script, contenedores, contexto_lmstudio,
                    copiar_db_real, detectar_compose, detectar_motor, elegir, error, escribir_env,
                    generar_datos_reproducibles, leer_env, modelos_disponibles, ok, preguntar, preguntar_si,
-                   probar_respuesta, python_venv, requisito_python, titulo, zona_horaria_local)
+                   probar_respuesta, python_venv, requisito_python, titulo)
 
 # Modelos sugeridos, del preferido al ligero. El 9B es el evaluado; el 4B es para computadoras con menos
 # capacidad (GPU de 4-6 GB o solo CPU) y NO se evaluó. Nombres en LM Studio y en Ollama.
@@ -28,6 +28,7 @@ MODELO_RECOMENDADO = {"lmstudio": "qwen/qwen3.5-9b", "ollama": "qwen3.5:9b"}
 MODELO_LIGERO = {"lmstudio": "qwen/qwen3.5-4b", "ollama": "qwen3.5:4b"}
 CONTEXTO_MINIMO = 18000                  # LLM_MAX_TOKENS (16000) + entrada (~2000)
 PUERTOS = {"lmstudio": "1234", "ollama": "11434"}
+ZONA_HORARIA = "America/Puerto_Rico"     # RN_TZ por defecto (UTC-4); se cambia a mano en .env
 
 
 def paso_requisitos() -> tuple[str | None, list[str] | None]:
@@ -165,7 +166,10 @@ def paso_configuracion(modo: str, motor: str | None, actual: dict, modelo: dict)
     for clave in ("LLM_TOKEN", "LLM_TEMPERATURA", "LLM_TIMEOUT_S", "LLM_MAX_TOKENS", "PIHOLE_CONTENEDOR_REAL"):
         if actual.get(clave):
             valores[clave] = actual[clave]
-    valores["RN_TZ"] = preguntar("Zona horaria (IANA, ej. America/Puerto_Rico)", actual.get("RN_TZ") or zona_horaria_local())
+    # Zona horaria de rn-pihole: no se pregunta. Se conserva la del .env actual o se usa la por defecto;
+    # se cambia a mano en .env (RN_TZ) si hace falta.
+    valores["RN_TZ"] = actual.get("RN_TZ") or ZONA_HORARIA
+    print(f"  Zona horaria: {valores['RN_TZ']} (cámbiala en .env, RN_TZ, si hace falta)")
 
     if modo == "demo":
         en_marcha = contenedores(motor) if motor else []

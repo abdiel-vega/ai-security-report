@@ -158,7 +158,7 @@ homelab-security-report/
   existir en internet, los sembrados usan `.example` (reservado, no existen).
 - `rn-pihole` usa upstreams fijos (9.9.9.9, 1.1.1.1) para no depender ni ensuciar el DNS del host.
 - `FTLCONF_database_DBinterval=10` (por defecto 60) para no esperar un minuto tras el generador.
-- Zona horaria de `rn-pihole` desde `RN_TZ` en `.env` (por defecto UTC en el repo público).
+- Zona horaria de `rn-pihole` desde `RN_TZ` en `.env`. Por defecto `America/Puerto_Rico` (pedido del usuario 2026-12-06; el instalador ya no la pregunta).
 - `vpn_simulada.py` escribe por defecto en `resultados/reproducible/eventos_vpn/eventos.json`; fecha fija por defecto 2026-12-01.
 
 ---
@@ -437,6 +437,12 @@ y el código del proyecto; una PC con Windows en la misma red local sirve el mod
   **Modelo ligero:** Qwen3.5-4B (`qwen/qwen3.5-4b` en LM Studio, `qwen3.5:4b` en Ollama) para GPU de 4–6 GB o CPU;
   tabla en el README (paso 2) e instalador (sugiere 9B → 4B, avisa que el 4B no se evaluó). Probado contra un servidor falso.
   El usuario va a probar instalar.ps1 en la PC con Windows.
+
+- **2026-12-06** — Pull del commit del usuario `d1c324a` (README: "—" → "-" en títulos, encabezado del curso COMP4480;
+  quitó la línea "Resumen:" de la instalación: no volver a ponerla). README: cada bloque de comandos con versión
+  **Linux / macOS** y **Windows (PowerShell)** (copia manual de la DB, Podman machine, docker run, puerto 53, firewall,
+  Ollama, clonar con la URL real, modo, cómo usarlo, `correr_dias.py`, `--reanudar`). Instalador: ya no pregunta la zona
+  horaria → `RN_TZ` del .env o `America/Puerto_Rico` (también en `.env.example` y en `compose.yaml`).
 
 ## ▶ Para retomar
 - Fases 1, 2, 3, 5 y 6 hechas. Fase 4 fuera de alcance (demo = solo DNS; VPN solo simulada en reproducible).

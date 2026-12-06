@@ -331,19 +331,6 @@ def probar_respuesta(url: str, modelo: str, token: str | None = None) -> float:
 
 # ------------------------------------------------------------------------------------------- varios
 
-def zona_horaria_local() -> str:
-    """Zona IANA del sistema si se puede saber (Linux/macOS); si no, UTC."""
-    if os.environ.get("TZ"):
-        return os.environ["TZ"].lstrip(":")
-    try:
-        destino = os.path.realpath("/etc/localtime")
-        if "zoneinfo/" in destino:
-            return destino.split("zoneinfo/", 1)[1]
-    except OSError:
-        pass
-    return "UTC"
-
-
 def requisito_python() -> None:
     if sys.version_info < PY_MIN:
         sys.exit(f"Se necesita Python {PY_MIN[0]}.{PY_MIN[1]} o más reciente (tienes {sys.version.split()[0]}).")

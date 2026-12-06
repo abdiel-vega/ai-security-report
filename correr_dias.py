@@ -56,7 +56,7 @@ def main() -> None:
                     *dia["opciones_reporte"]], env)
         salida = (r.stdout + r.stderr).strip()
         print(salida, flush=True)
-        m = re.search(r"Reporte: (\S+\.md)", salida)
+        m = re.search(r"Reporte: (.+\.md)\s*$", salida, re.M)
         v = re.search(r"Verificación: (\d+) problema\(s\), (\d+) bloqueante", salida)
         resultados.append({
             "id": dia["id"], "categoria": dia["categoria"], "codigo_salida": r.returncode,
