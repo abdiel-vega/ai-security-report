@@ -1,8 +1,8 @@
 # Secretos y configuración local
 .env
 .env.bak
-.claude/settings.local.json
-.claude/*.local.md
+.claude/
+CLAUDE.local.md
 
 # Entorno
 .venv/

@@ -642,6 +642,7 @@ resultados/<reproducible|demo>/
 ├── casos/                        # dominios etiquetados a mano, sembrados y días de prueba (casos/dias/)
 ├── rubrica.md                    # criterios para calificar los reportes
 ├── CAMBIOS_EVALUACION.md         # configuración congelada y cambios a la evaluación
+├── AGENTS.md                     # contexto para agentes de IA (CLAUDE.md lo importa)
 └── docs/
     ├── informe.md                # informe final del proyecto (entregable)
     └── plan_original.md          # plan por fases con el que se construyó el proyecto con Claude Code
@@ -654,7 +655,7 @@ resultados/<reproducible|demo>/
 - **No se toca tu homelab.** Con contenedores ajenos, el proyecto solo lista nombres (`ps`) y copia la base de datos
   de Pi-hole hacia afuera (`cp`).
 - **Lo que crea el proyecto lleva el prefijo `rn-`:** contenedores, red y volumen. No publica puertos.
-- **No se versionan** `.env`, `.env.bak` ni `resultados/`.
+- **No se versionan** `.env`, `.env.bak`, `resultados/` ni `.claude/` (configuración local de cada agente).
 
 ## Problemas comunes
 
