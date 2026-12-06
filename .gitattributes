@@ -1,0 +1,12 @@
+# Lo que corre dentro de contenedores Linux o en shells POSIX debe quedar con LF,
+# aunque se clone en Windows con core.autocrlf=true.
+*.sh            text eol=lf
+generador/*     text eol=lf
+*.py            text eol=lf
+*.txt           text eol=lf
+*.csv           text eol=lf
+*.json          text eol=lf
+*.yaml          text eol=lf
+.env.example    text eol=lf
+# Los scripts de PowerShell, con CRLF.
+*.ps1           text eol=crlf

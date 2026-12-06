@@ -16,3 +16,9 @@ Desviación del plan original: por falta de tiempo, **cada día se corrió una s
 La variación entre corridas solo está medida para el clasificador (16 corridas), no para el reporte.
 
 Antes de la corrida solo se cambiaron textos de mensajes (`reporte.py`, `.env.example`) que nombraban scripts borrados; no afectan la evaluación.
+
+## 2026-12-06 — Saltos de línea (después de la corrida final)
+
+Se agregó `.gitattributes` para que el repositorio funcione clonado en Windows. Al normalizar, `casos/dominios_etiquetados.csv`
+pasó de CRLF a LF en el repositorio. **El contenido es idéntico** (el diff sin tener en cuenta los fines de línea está vacío):
+ninguna etiqueta cambió.
