@@ -1,0 +1,226 @@
+"""Instalador del proyecto: prepara el entorno después de instalar las dependencias del README.
+
+Pasos:
+  1. Revisa los requisitos (Python, Podman o Docker, compose).
+  2. Crea el entorno de Python (.venv) e instala requirements.txt.
+  3. Pregunta el modo (reproducible o demo).
+  4. Configura y prueba el modelo local (en esta computadora o en otra de la red).
+  5. Escribe .env (respalda el anterior en .env.bak).
+  6. Prepara los datos: reproducible -> genera la base de datos de prueba; demo -> copia la del Pi-hole real.
+
+Se puede correr otra vez cuando quieras: propone como valores por defecto los del .env actual.
+Uso: ./instalar.sh   (Windows: .\\instalar.ps1)
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+import venv
+
+from comun import (ENV, RAIZ, aviso, comando_python, comando_script, contenedores, contexto_lmstudio,
+                   copiar_db_real, detectar_compose, detectar_motor, elegir, error, escribir_env,
+                   generar_datos_reproducibles, leer_env, modelos_disponibles, ok, preguntar, preguntar_si,
+                   probar_respuesta, python_venv, requisito_python, titulo, zona_horaria_local)
+
+MODELO_RECOMENDADO = "qwen/qwen3.5-9b"   # nombre en LM Studio
+CONTEXTO_MINIMO = 18000                  # LLM_MAX_TOKENS (16000) + entrada (~2000)
+PUERTOS = {"lmstudio": "1234", "ollama": "11434"}
+
+
+def paso_requisitos() -> tuple[str | None, list[str] | None]:
+    titulo("1/6 Requisitos")
+    requisito_python()
+    ok(f"Python {sys.version.split()[0]}")
+    motor = detectar_motor()
+    if motor:
+        ok(f"Motor de contenedores: {motor}")
+    else:
+        aviso("No se encontró Podman ni Docker. El modo reproducible los necesita; el demo también (para copiar la DB).")
+    compose = detectar_compose(motor)
+    if compose:
+        ok(f"Compose: {' '.join(compose)}")
+    elif motor:
+        aviso(f"No se encontró compose para {motor}. El modo reproducible lo necesita (ver README, paso 1).")
+    return motor, compose
+
+
+def paso_venv() -> None:
+    titulo("2/6 Entorno de Python (.venv)")
+    py = python_venv()
+    if not py.exists():
+        print("  Creando .venv ...")
+        try:
+            venv.create(RAIZ / ".venv", with_pip=True)
+        except Exception as e:  # p. ej. Debian/Ubuntu sin python3-venv
+            sys.exit(f"  No se pudo crear .venv ({e}). En Debian/Ubuntu: sudo apt install python3-venv")
+    print("  Instalando dependencias de requirements.txt ...")
+    r = subprocess.run([str(py), "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r",
+                        str(RAIZ / "requirements.txt")], cwd=RAIZ)
+    if r.returncode != 0:
+        sys.exit("  Falló pip install. Revisa tu conexión a internet y vuelve a correr el instalador.")
+    ok("Dependencias instaladas.")
+
+
+def paso_modo(actual: dict) -> str:
+    titulo("3/6 Modo")
+    return elegir("¿Cómo vas a usar el proyecto?", [
+        ("reproducible", "Reproducible: Pi-hole de prueba + consultas generadas + VPN simulada (no toca tu red)"),
+        ("demo", "Demo: tu Pi-hole real (copia su base de datos; necesitas un Pi-hole en un contenedor)"),
+    ], actual.get("MODO", "reproducible"))
+
+
+def _url_por_defecto(actual: dict) -> tuple[str, str, str]:
+    """(dónde, servidor, url) sugeridos a partir del .env actual."""
+    url = actual.get("LLM_URL", "")
+    if not url or "IP_PC" in url:
+        return "local", "lmstudio", ""
+    donde = "local" if any(h in url for h in ("localhost", "127.0.0.1")) else "red"
+    servidor = "ollama" if ":11434" in url else "lmstudio"
+    return donde, servidor, url
+
+
+def paso_modelo(actual: dict) -> dict:
+    titulo("4/6 Modelo local")
+    donde_def, servidor_def, url_actual = _url_por_defecto(actual)
+    token = actual.get("LLM_TOKEN") or None
+    while True:
+        donde = elegir("¿Dónde corre el modelo?", [
+            ("local", "En esta misma computadora"),
+            ("red", "En otra computadora de mi red local (por ejemplo, una PC con GPU)"),
+        ], donde_def)
+        servidor = elegir("¿Qué servidor usa?", [
+            ("lmstudio", "LM Studio (puerto 1234)"),
+            ("ollama", "Ollama (puerto 11434)"),
+        ], servidor_def)
+        if donde == "local":
+            host = "localhost"
+        else:
+            ip_def = url_actual.split("//", 1)[1].split(":", 1)[0] if donde_def == "red" and url_actual else ""
+            host = preguntar("IP de la otra computadora (ej. 192.168.1.20)", ip_def)
+        puerto = preguntar("Puerto", PUERTOS[servidor])
+        url = f"http://{host}:{puerto}/v1"
+        print(f"  Probando {url} ...")
+        try:
+            modelos = modelos_disponibles(url, token)
+            break
+        except (OSError, ValueError) as e:
+            error(f"No responde ({type(e).__name__}).")
+            print("       Revisa que el servidor esté encendido y, si está en otra computadora, que acepte conexiones")
+            print("       de la red y que el firewall deje pasar el puerto (README, paso 2).")
+            if not preguntar_si("¿Intentar otra vez?"):
+                aviso("Se guarda la configuración sin probar el modelo. Corre el instalador otra vez cuando esté listo.")
+                return {"LLM_URL": url, "LLM_MODELO": actual.get("LLM_MODELO", "")}
+            donde_def, servidor_def, url_actual = donde, servidor, url
+
+    if not modelos:
+        aviso("El servidor no tiene modelos. Descarga uno (README, paso 2) y vuelve a correr el instalador.")
+        return {"LLM_URL": url, "LLM_MODELO": ""}
+    ok(f"Responde. Modelos: {', '.join(modelos)}")
+    defecto = next((m for m in (actual.get("LLM_MODELO"), MODELO_RECOMENDADO) if m in modelos), modelos[0])
+    modelo = elegir("¿Qué modelo usar?", [(m, m) for m in modelos], defecto) if len(modelos) > 1 else modelos[0]
+    if "uncensored" in modelo.lower():
+        aviso("Ese modelo es una variante 'uncensored': el proyecto se evaluó con el modelo normal.")
+
+    if preguntar_si("¿Probar una respuesta corta del modelo? (si no está cargado, puede tardar en cargarlo)"):
+        try:
+            ok(f"El modelo respondió en {probar_respuesta(url, modelo, token):.0f} s.")
+        except (OSError, ValueError) as e:
+            error(f"No respondió ({type(e).__name__}: {e}).")
+
+    ctx = contexto_lmstudio(url, modelo, token)
+    if ctx is not None:
+        if ctx >= CONTEXTO_MINIMO:
+            ok(f"Contexto cargado: {ctx} tokens.")
+        else:
+            aviso(f"Contexto cargado: {ctx} tokens; se necesitan al menos {CONTEXTO_MINIMO}. En LM Studio: My Models ->")
+            aviso("engranaje del modelo -> Context Length = 20000 o más, y recárgalo. Los scripts se niegan a correr si no.")
+    elif servidor == "ollama":
+        aviso("Ollama no informa el contexto. Asegúrate de iniciarlo con OLLAMA_CONTEXT_LENGTH=20480 (README, paso 2).")
+    else:
+        aviso("No se pudo leer el contexto (¿modelo sin cargar?). Debe ser de al menos 18000 tokens (README, paso 2).")
+    return {"LLM_URL": url, "LLM_MODELO": modelo}
+
+
+def paso_configuracion(modo: str, motor: str | None, actual: dict, modelo: dict) -> dict:
+    titulo("5/6 Configuración (.env)")
+    valores = {"MODO": modo, **modelo}
+    for clave in ("LLM_TOKEN", "LLM_TEMPERATURA", "LLM_TIMEOUT_S", "LLM_MAX_TOKENS", "PIHOLE_CONTENEDOR_REAL"):
+        if actual.get(clave):
+            valores[clave] = actual[clave]
+    valores["RN_TZ"] = preguntar("Zona horaria (IANA, ej. America/Puerto_Rico)", actual.get("RN_TZ") or zona_horaria_local())
+
+    if modo == "demo":
+        en_marcha = contenedores(motor) if motor else []
+        sugerido = actual.get("PIHOLE_CONTENEDOR_REAL") or next((n for n in en_marcha if "pihole" in n.lower()
+                                                                 and not n.startswith("rn-")), "")
+        if en_marcha:
+            print(f"  Contenedores en marcha: {', '.join(en_marcha)}")
+        while True:
+            nombre = preguntar("Nombre del contenedor de tu Pi-hole real", sugerido)
+            if nombre and (nombre in en_marcha or not en_marcha):
+                break
+            error(f"No hay un contenedor en marcha llamado {nombre!r}.")
+        valores["PIHOLE_CONTENEDOR_REAL"] = nombre
+    habia = ENV.exists()
+    escribir_env(valores)
+    ok(".env escrito (el anterior quedó en .env.bak)." if habia else ".env escrito.")
+    return valores
+
+
+def paso_datos(modo: str, motor: str | None, compose: list[str] | None, valores: dict) -> None:
+    titulo("6/6 Datos")
+    if modo == "reproducible":
+        if not (motor and compose):
+            aviso("Sin Podman/Docker + compose no se pueden generar los datos de prueba. Instálalos y corre:")
+            aviso(f"  {comando_script('modo')} reproducible --regenerar")
+            return
+        if preguntar_si("¿Generar ahora la base de datos de prueba? (levanta rn-pihole + rn-generador, ~3-5 min)"):
+            try:
+                generar_datos_reproducibles(motor, compose)
+            except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+                error(str(e))
+                aviso(f"Puedes reintentar con: {comando_script('modo')} reproducible --regenerar")
+    else:
+        if not motor:
+            aviso("Sin Podman/Docker no se puede copiar la base de datos del Pi-hole real.")
+            return
+        if preguntar_si("¿Copiar ahora la base de datos de tu Pi-hole real? (solo copia; no lo modifica)"):
+            try:
+                copiar_db_real(motor, valores["PIHOLE_CONTENEDOR_REAL"])
+            except (RuntimeError, OSError) as e:
+                error(str(e))
+        aviso("El vigilante real de la VPN aún no está implementado: en demo el reporte dice 'sin datos de la VPN'.")
+
+
+def resumen(modo: str) -> None:
+    py = comando_python()
+    titulo("Listo")
+    print(f"  Modo: {modo}. Cambiar de modo: {comando_script('modo')} demo | {comando_script('modo')} reproducible")
+    print("  Siguientes pasos (README, 'Cómo usarlo'):")
+    if modo == "reproducible":
+        print(f"    {py} vpn_simulada.py --escenario caida --fecha AAAA-MM-DD   # eventos simulados de la VPN")
+        print(f"    {py} clasificar.py                     # Pieza A: clasifica los dominios")
+        print(f"    {py} reporte.py                        # Pieza C: reporte de seguridad")
+        print(f"    {py} evaluar.py                        # compara con las etiquetas humanas")
+    else:
+        print(f"    {py} clasificar.py --fecha AAAA-MM-DD")
+        print(f"    {py} reporte.py --fecha AAAA-MM-DD")
+
+
+def main() -> None:
+    print("Instalador del proyecto 'Reporte de seguridad de mi red'. Enter acepta el valor entre corchetes.")
+    actual = leer_env(ENV)
+    motor, compose = paso_requisitos()
+    paso_venv()
+    modo = paso_modo(actual)
+    modelo = paso_modelo(actual)
+    valores = paso_configuracion(modo, motor, actual, modelo)
+    paso_datos(modo, motor, compose, valores)
+    resumen(modo)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit("\nCancelado.")

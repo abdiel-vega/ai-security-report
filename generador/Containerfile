@@ -1,0 +1,5 @@
+FROM docker.io/library/alpine:3.24
+RUN apk add --no-cache bind-tools
+COPY consultar.sh dominios.txt /app/
+RUN chmod +x /app/consultar.sh
+ENTRYPOINT ["/app/consultar.sh"]

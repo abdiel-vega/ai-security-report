@@ -1,0 +1,39 @@
+# Modo reproducible: Pi-hole limpio + generador de consultas.
+# No publica ningún puerto al host (el homelab ya usa el 53 y en Windows suele estar ocupado).
+name: rn
+
+services:
+  rn-pihole:
+    image: docker.io/pihole/pihole:2026.11.0
+    container_name: rn-pihole
+    environment:
+      TZ: "${RN_TZ:-UTC}"                   # zona horaria, desde .env
+      FTLCONF_webserver_api_password: ""        # interfaz sin contraseña: solo en este modo, sin puertos publicados
+      FTLCONF_dns_listeningMode: "all"          # aceptar consultas de toda la red interna del compose
+      FTLCONF_dns_upstreams: "9.9.9.9;1.1.1.1"  # upstreams fijos: no depender del DNS del host
+      FTLCONF_database_DBinterval: "10"         # escribir consultas a disco cada 10 s (por defecto 60)
+    volumes:
+      - datos-pihole:/etc/pihole               # volumen con nombre: sin problemas de permisos ni de SELinux
+    networks:
+      - rn-red
+    restart: "no"
+
+  rn-generador:
+    build:
+      context: ./generador
+      dockerfile: Containerfile
+    image: localhost/rn-generador:1
+    container_name: rn-generador
+    depends_on:
+      - rn-pihole
+    networks:
+      - rn-red
+    restart: "no"
+
+networks:
+  rn-red:
+    name: rn-red
+
+volumes:
+  datos-pihole:
+    name: rn-datos-pihole   # se borra con `compose down -v` (los scripts lo hacen antes y después de cada corrida)

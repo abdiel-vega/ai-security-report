@@ -1,0 +1,12 @@
+# Secretos y configuración local
+.env
+.env.bak
+.claude/settings.local.json
+.claude/*.local.md
+
+# Entorno
+.venv/
+__pycache__/
+
+# Resultados (DB copiadas, clasificaciones, reportes, registros crudos): nunca van a GitHub
+resultados/
