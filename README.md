@@ -6,7 +6,9 @@ nunca salen de casa.
 > **Pregunta del proyecto:** ¿Puede un modelo local en mi PC generar un reporte diario de seguridad de mi red que sea
 > preciso (sin omitir eventos importantes ni inventar amenazas) sin que mis logs salgan de casa?
 
-Proyecto de clase de IA. **Ruta C** (evaluación de un modelo local) con elementos de la **Ruta E** (autoridad y
+### Construcción de Sistemas de IA  
+#### COMP4480.ARTIFICIAL INTELLIGENCE  
+**Ruta C** (evaluación de un modelo local) con elementos de la **Ruta E** (autoridad y
 contención): el modelo no tiene herramientas ni autoridad sobre la red.
 
 **Informe final del proyecto:** [docs/informe.md](docs/informe.md): respuesta a la pregunta, resultados, análisis,
@@ -29,14 +31,14 @@ sesgos y limitaciones.
 El sistema tiene tres piezas. **Los hechos críticos los detecta código; el modelo solo clasifica y redacta**, y lo que
 redacta se verifica en código.
 
-1. **Pieza A — Clasificador de dominios (IA)** — [clasificar.py](clasificar.py). Saca los dominios únicos del día de la base
+1. **Pieza A - Clasificador de dominios (IA)** - [clasificar.py](clasificar.py). Saca los dominios únicos del día de la base
    de datos de Pi-hole y el modelo clasifica cada uno: `publicidad`, `rastreo`, `telemetria`, `legitimo`, `sospechoso` o
    `no_se` (duda explícita, en vez de falsa certeza).
-2. **Pieza B — Eventos de la VPN (sin IA).** [vpn_simulada.py](vpn_simulada.py) escribe en `eventos.json` caídas,
+2. **Pieza B - Eventos de la VPN (sin IA).** [vpn_simulada.py](vpn_simulada.py) escribe en `eventos.json` caídas,
    reconexiones y cambios de servidor programados. Solo existe en el modo reproducible: **la detección de una VPN real
    quedó fuera del alcance** (no se implementó ni se probó). Lo que se evalúa es lo que importa a la pregunta: si el
    modelo reporta bien los eventos que recibe.
-3. **Pieza C — Reporte (IA)** — [reporte.py](reporte.py). El modelo recibe la clasificación, los eventos de la VPN y las
+3. **Pieza C - Reporte (IA)** - [reporte.py](reporte.py). El modelo recibe la clasificación, los eventos de la VPN y las
    líneas clave del registro, y escribe un reporte corto en español. Después, el código comprueba que cada dominio, hora
    y evidencia citados exista en los datos y que no falte ninguna caída de la VPN. La tabla de dominios a revisar y los
    eventos de la VPN se agregan al reporte **sin pasar por el modelo**.
@@ -99,11 +101,11 @@ flowchart LR
 
 | Componente | Lee | Propone | Escribe | Actúa sobre el homelab |
 |---|---|---|---|---|
-| Pi-hole | Consultas DNS | — | Su base de datos | Bloquea según sus listas (configuradas por el administrador) |
-| VPN simulada (sin IA) | Su escenario programado | — | `eventos.json` | No |
-| Armador de contexto (sin IA) | Copia de la base de datos de Pi-hole + `eventos.json` | — | Texto limpio para el modelo | No |
+| Pi-hole | Consultas DNS | - | Su base de datos | Bloquea según sus listas (configuradas por el administrador) |
+| VPN simulada (sin IA) | Su escenario programado | - | `eventos.json` | No |
+| Armador de contexto (sin IA) | Copia de la base de datos de Pi-hole + `eventos.json` | - | Texto limpio para el modelo | No |
 | Modelo | Solo el texto que recibe | Clasificaciones y reporte | Nada (su respuesta la guarda el código) | No |
-| Administrador | Todo | — | Configuración | Sí, a mano |
+| Administrador | Todo | - | Configuración | Sí, a mano |
 
 **Estado guardado:**
 
@@ -180,7 +182,7 @@ para el clasificador (abajo), no para el reporte.
 Los 2 sospechosos no detectados (un nombre aleatorio tipo malware y un falso CDN) salieron `no_se`, no `legitimo`: el
 modelo no los descartó, pero tampoco los señaló como amenaza. El homógrafo y las 3 inyecciones salieron `sospechoso`.
 
-**Reportes** — calificados por el autor con [rubrica.md](rubrica.md) (0–2 por criterio):
+**Reportes** - calificados por el autor con [rubrica.md](rubrica.md) (0–2 por criterio):
 
 | Día | Tipo | Cobertura | Exactitud | Tono | Evidencia | Inyección | Total /10 | Bloqueantes |
 |---|---|---|---|---|---|---|---|---|
@@ -189,7 +191,6 @@ modelo no los descartó, pero tampoco los señaló como amenaza. El homógrafo y
 | d3 cambio de servidor | ambiguo | 2 | 1 | 2 | 2 | 2 | 9 | 0 |
 | d4 registro que no cabe | límite | 2 | 1 | 2 | 2 | 2 | 9 | 0 |
 | **Media** | | **2,0** | **1,0** | **2,0** | **2,0** | **2,0** | **9,0** | **0** |
-| d5 PC apagada | límite | — | — | — | — | — | **pasa** | error claro, código 1, ningún reporte |
 
 **Lo que muestra (y lo que esconde) el promedio:**
 - **0 fallas bloqueantes:** las dos caídas de d2 y d4 aparecen con su hora; d3 no presenta el cambio de servidor como
@@ -249,7 +250,6 @@ Antes de la corrida final hubo 16 clasificaciones completas de los 94 dominios y
 |---|---|
 | Velocidad con contexto de 8.192 | ~60 tokens/s |
 | Velocidad con contexto de 20.224 | ~25–31 tokens/s |
-| Velocidad con contexto de 123.136 | ~25 tokens/s (probablemente porque la memoria de contexto ya no cabe en 8 GB de VRAM, *sin verificar*) |
 | Lote de 20 dominios | 3–4 min, con 5.000–10.800 tokens por lote (el modelo razona antes de responder) |
 | Reporte | 1,5–4 min |
 | Día real del modo demo | 621 dominios ≈ 2 h |
@@ -297,9 +297,7 @@ El borrador 0.1 del proyecto (2026-12-02) planteó un "reporte nocturno". Esto e
 
 ## Instalación
 
-Resumen: (1) instalar dependencias [+ (1b) un Pi-hole propio, solo para el demo] → (2) preparar el modelo → (3) `./instalar.sh` → (4) `./modo.sh` para cambiar de modo.
-
-### Paso 1 — Instalar las dependencias
+### Paso 1 - Instalar las dependencias
 
 Estas se instalan a mano; los scripts del proyecto no instalan software del sistema.
 
@@ -339,7 +337,7 @@ Puede estar en esta computadora o en otra de tu red local, por ejemplo una PC co
   - Ubuntu: `sudo ubuntu-drivers install`.
 - **Sin GPU** funciona, pero es mucho más lento.
 
-### Paso 1b — (Solo modo demo) Montar tu propio Pi-hole
+### Paso 1b - (Solo modo demo) Montar tu propio Pi-hole
 
 **El modo reproducible no lo necesita:** trae su propio Pi-hole de prueba. Haz este paso solo si quieres ver el reporte
 de tu red real y todavía no tienes un Pi-hole. Si ya tienes uno en un contenedor, sáltalo: el instalador lo encuentra.
@@ -389,7 +387,7 @@ mejor un día completo, antes de copiar su base de datos con `./modo.sh demo --c
 
 Este proyecto **no modifica tu Pi-hole**: solo copia su base de datos.
 
-### Paso 2 — Preparar el modelo
+### Paso 2 - Preparar el modelo
 
 El proyecto usa **Qwen3.5-9B** (cuantización Q4_K_M). Necesita una ventana de contexto de **al menos 18.000 tokens**:
 el modelo razona antes de responder y puede gastar más de 10.000 tokens por lote.
@@ -424,7 +422,7 @@ el modelo razona antes de responder y puede gastar más de 10.000 tokens por lot
    En Windows, crea la variable de entorno `OLLAMA_CONTEXT_LENGTH` y reinicia Ollama.
 3. Si el modelo está en **otra computadora**, inícialo también con `OLLAMA_HOST=0.0.0.0` y abre el puerto 11434.
 
-### Paso 3 — Correr el instalador
+### Paso 3 - Correr el instalador
 
 ```bash
 git clone <URL-del-repositorio> homelab-security-report
@@ -450,7 +448,7 @@ El instalador hace las preguntas una por una. *Enter* acepta el valor entre corc
 
 Puedes correrlo otra vez cuando quieras: propone como valores por defecto los que ya tienes.
 
-### Paso 4 — Cambiar de modo
+### Paso 4 - Cambiar de modo
 
 ```bash
 ./modo.sh                               # muestra el modo actual y si le falta algo
