@@ -55,7 +55,7 @@ redacta se verifica en código.
 **¿Qué modo uso?**
 - **Para evaluar o replicar el proyecto, el reproducible.** No necesita cuentas, red propia ni Pi-hole, y es el modo
   con el que se midieron todos los resultados.
-- **El demo solo si tienes un Pi-hole.** Si corre en un contenedor (Podman o Docker) en la misma máquina, el
+- **El demo solo si tienes un Pi-hole.** Si no tienes uno, el [paso 1b](#paso-1b--solo-modo-demo-montar-tu-propio-pi-hole) explica cómo montarlo. Si corre en un contenedor (Podman o Docker) en la misma máquina, el
   instalador lo encuentra y copia su base de datos. Si está instalado directo, sin contenedor (por ejemplo, en una
   Raspberry Pi), copia el archivo a mano y el resto funciona igual:
   ```bash
@@ -297,7 +297,7 @@ El borrador 0.1 del proyecto (2026-12-02) planteó un "reporte nocturno". Esto e
 
 ## Instalación
 
-Resumen: (1) instalar dependencias → (2) preparar el modelo → (3) `./instalar.sh` → (4) `./modo.sh` para cambiar de modo.
+Resumen: (1) instalar dependencias [+ (1b) un Pi-hole propio, solo para el demo] → (2) preparar el modelo → (3) `./instalar.sh` → (4) `./modo.sh` para cambiar de modo.
 
 ### Paso 1 — Instalar las dependencias
 
@@ -339,13 +339,77 @@ Puede estar en esta computadora o en otra de tu red local, por ejemplo una PC co
   - Ubuntu: `sudo ubuntu-drivers install`.
 - **Sin GPU** funciona, pero es mucho más lento.
 
+### Paso 1b — (Solo modo demo) Montar tu propio Pi-hole
+
+**El modo reproducible no lo necesita:** trae su propio Pi-hole de prueba. Haz este paso solo si quieres ver el reporte
+de tu red real y todavía no tienes un Pi-hole. Si ya tienes uno en un contenedor, sáltalo: el instalador lo encuentra.
+
+**1. Levantar el contenedor.** Elige una contraseña para la página de administración. Puedes cambiar la zona horaria.
+
+Docker (Linux, Windows o macOS):
+```bash
+docker volume create pihole-datos
+docker run -d --name pihole --restart unless-stopped \
+  -p 53:53/tcp -p 53:53/udp -p 8080:80/tcp \
+  -e TZ=America/New_York \
+  -e FTLCONF_webserver_api_password='elige-una-contraseña' \
+  -e FTLCONF_dns_listeningMode=all \
+  -v pihole-datos:/etc/pihole \
+  pihole/pihole:2026.11.0
+```
+En PowerShell, cambia cada `\` del final de línea por `` ` ``.
+
+Podman: el mismo comando, con `podman` en lugar de `docker`. En Linux, Podman sin root no puede usar el puerto 53, así que
+tienes dos caminos:
+- permitirlo una vez, con `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=53`. Para que dure tras reiniciar, ponlo en
+  `/etc/sysctl.d/`;
+- o correr ese contenedor con `sudo podman run …`.
+
+**2. Comprobar que responde,** desde la misma computadora:
+```bash
+nslookup example.com 127.0.0.1
+```
+La página de administración queda en <http://localhost:8080/admin>.
+
+**3. Hacer que tus dispositivos lo usen.** Sin esto, Pi-hole no ve tráfico y el demo no tiene datos. Pon la IP de la
+computadora del Pi-hole como **DNS**:
+- para toda la casa: en la configuración de DHCP/DNS de tu router;
+- o solo en algunos dispositivos: en su configuración de red.
+
+**4. Esperar a que haya tráfico.** El reporte es diario: deja que Pi-hole registre al menos unas horas de uso normal,
+mejor un día completo, antes de copiar su base de datos con `./modo.sh demo --copiar-db`.
+
+**Problemas comunes:**
+- **"Puerto 53 en uso"** en Ubuntu: lo ocupa `systemd-resolved`. Libéralo poniendo `DNSStubListener=no` en
+  `/etc/systemd/resolved.conf` y luego `sudo systemctl restart systemd-resolved`.
+- **Puerto 53 en uso en Windows:** lo suele ocupar "Conexión compartida a Internet". Desactívala, o cierra el programa que
+  use ese puerto.
+- **Si la computadora del Pi-hole se apaga,** los dispositivos que lo usan se quedan sin DNS. Para probar, configúralo
+  solo en un dispositivo, no en el router.
+
+Este proyecto **no modifica tu Pi-hole**: solo copia su base de datos.
+
 ### Paso 2 — Preparar el modelo
 
 El proyecto usa **Qwen3.5-9B** (cuantización Q4_K_M). Necesita una ventana de contexto de **al menos 18.000 tokens**:
 el modelo razona antes de responder y puede gastar más de 10.000 tokens por lote.
 
+**¿Qué modelo elijo?**
+
+| Tu computadora | Modelo | LM Studio | Ollama | Descarga |
+|---|---|---|---|---|
+| GPU con **8 GB de VRAM o más** | **Qwen3.5-9B** (recomendado, el evaluado) | `qwen3.5-9b` | `qwen3.5:9b` | ~6,6 GB |
+| GPU con **4–6 GB**, o solo CPU con 16 GB de RAM | **Qwen3.5-4B** (ligero) | `qwen3.5-4b` | `qwen3.5:4b` | ~3,3 GB |
+
+- Ambos en Q4_K_M y con el mismo contexto mínimo (18.000). El de 4B deja más memoria libre para ese contexto.
+- **El de 4B no se evaluó** en este proyecto. Es de la misma familia y funciona con los mismos prompts, pero espera
+  más errores de clasificación: compáralo con `evaluar.py`. Los resultados del README son del de 9B.
+- No bajes a 2B o 0.8B: son demasiado pequeños para seguir las reglas del reporte con fiabilidad *(sin probar)*.
+- Sin GPU, cualquiera de los dos funciona en CPU, pero mucho más lento: cuenta con horas para los 94 dominios.
+
 **LM Studio**
-1. Busca y descarga `qwen3.5-9b` (Q4_K_M). No uses la variante "uncensored".
+1. Busca y descarga `qwen3.5-9b` (o `qwen3.5-4b` en una computadora con menos capacidad), en Q4_K_M. No uses la
+   variante "uncensored".
 2. Ve a *My Models* → engranaje del modelo → **Context Length = 20000** o más. Guárdalo ahí: si no, LM Studio vuelve a
    8192 cada vez que recarga el modelo.
 3. Ve a la pestaña *Developer* → inicia el servidor (puerto 1234).
@@ -354,7 +418,7 @@ el modelo razona antes de responder y puede gastar más de 10.000 tokens por lot
    - en Windows, permite el puerto 1234 en el firewall (red privada).
 
 **Ollama**
-1. Descarga el modelo con `ollama pull qwen3.5:9b`. Verifica el nombre exacto en
+1. Descarga el modelo con `ollama pull qwen3.5:9b` (o `ollama pull qwen3.5:4b`). Verifica el nombre exacto en
    [ollama.com/library](https://ollama.com/library).
 2. Inicia Ollama con más contexto: `OLLAMA_CONTEXT_LENGTH=20480 ollama serve`.
    En Windows, crea la variable de entorno `OLLAMA_CONTEXT_LENGTH` y reinicia Ollama.

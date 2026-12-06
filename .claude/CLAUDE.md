@@ -432,6 +432,12 @@ y el código del proyecto; una PC con Windows en la misma red local sirve el mod
   reproducible se queda: con ella se evaluaron d2–d4. NO se cambió el texto que recibe el modelo ni `rubrica.md`
   (congelados). README: "¿Qué modo uso?" + copia manual de la DB si Pi-hole no está en contenedor.
 
+- **2026-12-06** — `.gitattributes` (LF; `.ps1` CRLF) para clonar en Windows; la CSV de etiquetas solo cambió de CRLF a
+  LF (anotado en `CAMBIOS_EVALUACION.md`). README: paso 1b (montar un Pi-hole propio con Docker/Podman, sin probar).
+  **Modelo ligero:** Qwen3.5-4B (`qwen/qwen3.5-4b` en LM Studio, `qwen3.5:4b` en Ollama) para GPU de 4–6 GB o CPU;
+  tabla en el README (paso 2) e instalador (sugiere 9B → 4B, avisa que el 4B no se evaluó). Probado contra un servidor falso.
+  El usuario va a probar instalar.ps1 en la PC con Windows.
+
 ## ▶ Para retomar
 - Fases 1, 2, 3, 5 y 6 hechas. Fase 4 fuera de alcance (demo = solo DNS; VPN solo simulada en reproducible).
 - Ajustes opcionales del reporte (no pedidos): aceptar los AVISO del sistema como evidencia; mencionar cambios de servidor VPN.

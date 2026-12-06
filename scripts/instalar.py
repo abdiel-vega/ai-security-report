@@ -22,7 +22,10 @@ from comun import (ENV, RAIZ, aviso, comando_python, comando_script, contenedore
                    generar_datos_reproducibles, leer_env, modelos_disponibles, ok, preguntar, preguntar_si,
                    probar_respuesta, python_venv, requisito_python, titulo, zona_horaria_local)
 
-MODELO_RECOMENDADO = "qwen/qwen3.5-9b"   # nombre en LM Studio
+# Modelos sugeridos, del preferido al ligero. El 9B es el evaluado; el 4B es para computadoras con menos
+# capacidad (GPU de 4-6 GB o solo CPU) y NO se evaluó. Nombres en LM Studio y en Ollama.
+MODELO_RECOMENDADO = {"lmstudio": "qwen/qwen3.5-9b", "ollama": "qwen3.5:9b"}
+MODELO_LIGERO = {"lmstudio": "qwen/qwen3.5-4b", "ollama": "qwen3.5:4b"}
 CONTEXTO_MINIMO = 18000                  # LLM_MAX_TOKENS (16000) + entrada (~2000)
 PUERTOS = {"lmstudio": "1234", "ollama": "11434"}
 
@@ -113,13 +116,20 @@ def paso_modelo(actual: dict) -> dict:
             donde_def, servidor_def, url_actual = donde, servidor, url
 
     if not modelos:
-        aviso("El servidor no tiene modelos. Descarga uno (README, paso 2) y vuelve a correr el instalador.")
+        aviso("El servidor no tiene modelos. Descarga uno (README, paso 2) y vuelve a correr el instalador:")
+        sugerir_modelos(servidor)
         return {"LLM_URL": url, "LLM_MODELO": ""}
     ok(f"Responde. Modelos: {', '.join(modelos)}")
-    defecto = next((m for m in (actual.get("LLM_MODELO"), MODELO_RECOMENDADO) if m in modelos), modelos[0])
+    recomendado, ligero = MODELO_RECOMENDADO[servidor], MODELO_LIGERO[servidor]
+    if recomendado not in modelos and ligero not in modelos:
+        aviso("No está ninguno de los modelos sugeridos. Puedes usar otro, pero el proyecto se evaluó con el de 9B. Sugeridos:")
+        sugerir_modelos(servidor)
+    defecto = next((m for m in (actual.get("LLM_MODELO"), recomendado, ligero) if m in modelos), modelos[0])
     modelo = elegir("¿Qué modelo usar?", [(m, m) for m in modelos], defecto) if len(modelos) > 1 else modelos[0]
     if "uncensored" in modelo.lower():
         aviso("Ese modelo es una variante 'uncensored': el proyecto se evaluó con el modelo normal.")
+    elif modelo == ligero:
+        aviso("Qwen3.5-4B es la opción ligera y no se evaluó en el proyecto: espera más errores que con el de 9B.")
 
     if preguntar_si("¿Probar una respuesta corta del modelo? (si no está cargado, puede tardar en cargarlo)"):
         try:
@@ -139,6 +149,14 @@ def paso_modelo(actual: dict) -> dict:
     else:
         aviso("No se pudo leer el contexto (¿modelo sin cargar?). Debe ser de al menos 18000 tokens (README, paso 2).")
     return {"LLM_URL": url, "LLM_MODELO": modelo}
+
+
+def sugerir_modelos(servidor: str) -> None:
+    descargar = "Busca en LM Studio" if servidor == "lmstudio" else "ollama pull"
+    print(f"       - GPU con 8 GB o más (recomendado): {descargar} {MODELO_RECOMENDADO[servidor].split('/')[-1]}")
+    print(f"       - GPU con 4-6 GB o solo CPU (ligero, sin evaluar): {descargar} {MODELO_LIGERO[servidor].split('/')[-1]}")
+    if servidor == "lmstudio":
+        print("       En LM Studio elige la cuantización Q4_K_M.")
 
 
 def paso_configuracion(modo: str, motor: str | None, actual: dict, modelo: dict) -> dict:
